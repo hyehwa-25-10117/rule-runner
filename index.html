@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1b1b1f">
+<title>등굣길 복장 점검</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; cursor: var(--cur-arrow); }
+  button, .btn, .dex-cell, button * { cursor: var(--cur-hand) !important; }
+  input { cursor: text; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1b1f; }
+  body {
+    font-family: "Galmuri11", monospace;
+    color: #1b1b1f;
+    display: grid;
+    place-items: center;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+  #stage { position: relative; --u: 3px; overflow: hidden; }
+  canvas#cv {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    touch-action: none;
+  }
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--u) * 6);
+  }
+  .screen.active { display: flex; }
+  #s-play { pointer-events: none; justify-content: flex-start; }
+
+  .outlined {
+    color: #fff;
+    --o: max(2px, calc(var(--u) * 1));
+    text-shadow:
+      calc(var(--o) * -1) 0 #1b1b1f, var(--o) 0 #1b1b1f, 0 calc(var(--o) * -1) #1b1b1f, 0 var(--o) #1b1b1f,
+      calc(var(--o) * -1) calc(var(--o) * -1) #1b1b1f, var(--o) calc(var(--o) * -1) #1b1b1f,
+      calc(var(--o) * -1) var(--o) #1b1b1f, var(--o) var(--o) #1b1b1f;
+  }
+
+  .title {
+    margin: 0;
+    text-align: center;
+    font-weight: 700;
+    line-height: 1.05;
+    font-size: calc(var(--u) * 26);
+    color: #9be37f;
+    --a: calc(var(--u) * 1.3);
+    --b: calc(var(--u) * 2.6);
+    text-shadow:
+      calc(var(--a) * -1) 0 #1d4d2b, var(--a) 0 #1d4d2b, 0 calc(var(--a) * -1) #1d4d2b, 0 var(--a) #1d4d2b,
+      calc(var(--a) * -1) calc(var(--a) * -1) #1d4d2b, var(--a) calc(var(--a) * -1) #1d4d2b, calc(var(--a) * -1) var(--a) #1d4d2b, var(--a) var(--a) #1d4d2b,
+      calc(var(--b) * -1) 0 #f6efdc, var(--b) 0 #f6efdc, 0 calc(var(--b) * -1) #f6efdc, 0 var(--b) #f6efdc,
+      calc(var(--b) * -1) calc(var(--a) * -1) #f6efdc, var(--b) calc(var(--a) * -1) #f6efdc, calc(var(--b) * -1) var(--a) #f6efdc, var(--b) var(--a) #f6efdc,
+      calc(var(--a) * -1) calc(var(--b) * -1) #f6efdc, var(--a) calc(var(--b) * -1) #f6efdc, calc(var(--a) * -1) var(--b) #f6efdc, var(--a) var(--b) #f6efdc,
+      0 calc(var(--u) * 4) #1b1b1f;
+  }
+  .title span { display: block; }
+
+  .btn {
+    --e: max(2px, calc(var(--u) * 1.2));
+    font-family: inherit;
+    font-weight: 700;
+    font-size: calc(var(--u) * 6);
+    padding: 0.45em 1.1em;
+    border: 0;
+    background: #f4c64e;
+    color: #1b1b1f;
+    box-shadow:
+      0 calc(var(--e) * -1) 0 0 #1b1b1f, 0 var(--e) 0 0 #1b1b1f, calc(var(--e) * -1) 0 0 0 #1b1b1f, var(--e) 0 0 0 #1b1b1f,
+      inset calc(var(--e) * -1) calc(var(--e) * -1) 0 0 #b8892a, inset var(--e) var(--e) 0 0 #ffe9a3,
+      0 calc(var(--e) * 2) 0 0 #1b1b1f;
+  }
+  .btn:active { transform: translateY(var(--e)); }
+  .btn.sub {
+    background: #f6efdc;
+    box-shadow:
+      0 calc(var(--e) * -1) 0 0 #1b1b1f, 0 var(--e) 0 0 #1b1b1f, calc(var(--e) * -1) 0 0 0 #1b1b1f, var(--e) 0 0 0 #1b1b1f,
+      inset calc(var(--e) * -1) calc(var(--e) * -1) 0 0 #c9bfa6, 0 calc(var(--e) * 2) 0 0 #1b1b1f;
+  }
+  .btn:disabled { filter: grayscale(1); opacity: 0.6; cursor: var(--cur-arrow) !important; transform: none; }
+  #s-start { gap: calc(var(--u) * 7); }
+  .menu { display: flex; flex-direction: column; gap: calc(var(--u) * 4); width: calc(var(--u) * 70); }
+  .menu .btn { width: 100%; font-size: calc(var(--u) * 7); padding: 0.35em 0; }
+  body[data-screen="s-start"] #btn-sound, body[data-screen="s-settings"] #btn-sound { display: none; }
+  #cine { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #btn-skip { position: absolute; top: calc(var(--u) * 3); right: calc(var(--u) * 19); font-size: calc(var(--u) * 4.5); padding: 0.4em 0.8em; }
+  #s-settings .panel { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 6); }
+  .set-row { display: flex; align-items: center; gap: calc(var(--u) * 8); font-size: calc(var(--u) * 6); font-weight: 700; }
+  #btn-sound-set { min-width: calc(var(--u) * 26); }
+
+  #btn-sound {
+    position: absolute;
+    top: calc(var(--u) * 3);
+    right: calc(var(--u) * 3);
+    z-index: 5;
+    width: calc(var(--u) * 13);
+    height: calc(var(--u) * 13);
+    padding: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: auto;
+  }
+  #btn-sound svg { width: 70%; height: 70%; }
+  #btn-sound .wave { display: none; }
+  #btn-sound.on .wave { display: inline; }
+  #btn-sound.on .mute { display: none; }
+
+  .panel {
+    --e: max(2px, calc(var(--u) * 1.2));
+    background: #f6efdc;
+    padding: calc(var(--u) * 6) calc(var(--u) * 9);
+    box-shadow:
+      0 calc(var(--e) * -1) 0 0 #1b1b1f, 0 var(--e) 0 0 #1b1b1f, calc(var(--e) * -1) 0 0 0 #1b1b1f, var(--e) 0 0 0 #1b1b1f,
+      inset 0 calc(var(--e) * -1) 0 0 #d9ceb2, calc(var(--e) * 2) calc(var(--e) * 3) 0 0 rgba(0, 0, 0, 0.35);
+    max-height: 94%;
+    max-width: 96%;
+    overflow: auto;
+    font-size: calc(var(--u) * 5);
+  }
+  form.panel { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 5); }
+  h2 { margin: 0; font-size: calc(var(--u) * 8); color: #1d4d2b; }
+  h2.fail { color: #d8343a; }
+  input {
+    font-family: inherit;
+    font-size: calc(var(--u) * 7);
+    padding: calc(var(--u) * 2.5) calc(var(--u) * 4);
+    width: calc(var(--u) * 80);
+    text-align: center;
+    border: 0;
+    background: #fff;
+    box-shadow: inset 0 0 0 max(2px, calc(var(--u) * 1.2)) #1b1b1f;
+    outline: none;
+    user-select: text;
+  }
+
+  .hud { position: relative; width: 100%; height: calc(var(--u) * 10); font-weight: 700; }
+  #hud-level { position: absolute; left: 50%; top: calc(var(--u) * 2); transform: translateX(-50%); font-size: calc(var(--u) * 6); white-space: nowrap; }
+  #hud-score { position: absolute; right: calc(var(--u) * 20); top: calc(var(--u) * 2); font-size: calc(var(--u) * 6); }
+  #countdown { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-weight: 700; font-size: calc(var(--u) * 22); color: #f4c64e; }
+  #banner {
+    position: absolute;
+    top: 30%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.6);
+    font-weight: 700;
+    font-size: calc(var(--u) * 11);
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    white-space: nowrap;
+  }
+  #banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #banner.warn { color: #ff6b5b; }
+  #banner.bonus { color: #f4c64e; }
+  #stamp {
+    position: absolute;
+    top: 38%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-8deg) scale(2.2);
+    font-weight: 700;
+    font-size: calc(var(--u) * 24);
+    opacity: 0;
+    transition: opacity 0.15s, transform 0.25s cubic-bezier(0.3, 1.6, 0.6, 1);
+    white-space: nowrap;
+  }
+  #stamp.show { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(1); }
+  #stamp.pass { color: #9be37f; }
+  #bubble {
+    --e: max(2px, calc(var(--u) * 1));
+    position: absolute;
+    transform: translate(-50%, -100%) scale(0.5);
+    transform-origin: 50% 100%;
+    background: #fff;
+    color: #1b1b1f;
+    font-weight: 700;
+    font-size: calc(var(--u) * 5.5);
+    padding: calc(var(--u) * 2) calc(var(--u) * 3.5);
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.1s, transform 0.18s cubic-bezier(0.3, 1.6, 0.6, 1);
+    box-shadow: 0 calc(var(--e) * -1) 0 0 #1b1b1f, 0 var(--e) 0 0 #1b1b1f, calc(var(--e) * -1) 0 0 0 #1b1b1f, var(--e) 0 0 0 #1b1b1f;
+  }
+  #bubble::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    transform: translateX(-50%);
+    border: calc(var(--u) * 2.5) solid transparent;
+    border-top-color: #1b1b1f;
+  }
+  #bubble.show { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+  #stamp.fail { color: #ff6b5b; }
+
+  .result { display: grid; grid-template-columns: auto 1fr auto; gap: calc(var(--u) * 7); align-items: start; }
+  .r-left { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 2); width: calc(var(--u) * 52); }
+  #r-mascot { width: calc(var(--u) * 26); height: calc(var(--u) * 46); image-rendering: pixelated; }
+  .mascot-wrap { position: relative; }
+  #r-mascot { cursor: var(--cur-hand); transform-origin: 50% 100%; }
+  #r-mascot.hop { animation: hop 0.5s ease-out; }
+  @keyframes hop {
+    0% { transform: translateY(0) scale(1, 1); }
+    15% { transform: translateY(0) scale(1.15, 0.85); }
+    45% { transform: translateY(calc(var(--u) * -8)) scale(0.92, 1.1); }
+    75% { transform: translateY(0) scale(1.1, 0.9); }
+    100% { transform: translateY(0) scale(1, 1); }
+  }
+  #r-bubble {
+    --e: max(2px, calc(var(--u) * 0.8));
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    z-index: 2;
+    transform: translate(-50%, 0) scale(0.5);
+    transform-origin: 50% 100%;
+    background: #fff;
+    font-weight: 700;
+    font-size: calc(var(--u) * 4.5);
+    padding: calc(var(--u) * 1.5) calc(var(--u) * 3);
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.1s, transform 0.18s cubic-bezier(0.3, 1.6, 0.6, 1);
+    box-shadow: 0 calc(var(--e) * -1) 0 0 #1b1b1f, 0 var(--e) 0 0 #1b1b1f, calc(var(--e) * -1) 0 0 0 #1b1b1f, var(--e) 0 0 0 #1b1b1f;
+  }
+  #r-bubble::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    transform: translateX(-50%);
+    border: calc(var(--u) * 2) solid transparent;
+    border-top-color: #1b1b1f;
+  }
+  #r-bubble.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  #r-reason { margin: 0; color: #d8343a; font-weight: 700; }
+  .r-mid { display: flex; flex-direction: column; gap: calc(var(--u) * 2); min-width: calc(var(--u) * 80); }
+  .r-mid p { margin: 0; }
+  #r-name { font-weight: 700; font-size: calc(var(--u) * 6); }
+  #r-score { font-weight: 700; font-size: calc(var(--u) * 12); }
+  #r-time, #r-rank { color: #555a63; }
+  #r-viol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 1.5); font-size: calc(var(--u) * 4); max-width: calc(var(--u) * 100); }
+  #r-viol b { color: #d8343a; margin-right: 0.4em; }
+  .row { display: flex; gap: calc(var(--u) * 4); flex-wrap: wrap; margin-top: calc(var(--u) * 3); }
+  .row .btn { font-size: calc(var(--u) * 4.5); }
+  #rank-list { list-style: none; padding: 0; margin: 0; width: calc(var(--u) * 62); font-size: calc(var(--u) * 4.2); }
+  #rank-list li { display: flex; justify-content: space-between; gap: 0.5em; padding: calc(var(--u) * 1) calc(var(--u) * 2); border-bottom: max(1px, calc(var(--u) * 0.6)) dashed #c9bfa6; }
+  #rank-list li.me { background: #1f3a68; color: #fff; border-bottom-color: transparent; }
+
+  #s-dex .panel { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 4); width: calc(var(--u) * 220); }
+  #dex-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: calc(var(--u) * 3); width: 100%; }
+  .dex-cell {
+    font-family: inherit;
+    font-size: calc(var(--u) * 3.8);
+    background: #fff;
+    border: 0;
+    padding: calc(var(--u) * 2) 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--u) * 1.5);
+    box-shadow: inset 0 0 0 max(1px, calc(var(--u) * 0.8)) #1b1b1f;
+  }
+  .dex-cell.sel { background: #ffe9a3; }
+  .dex-cell canvas { width: calc(var(--u) * 16); height: calc(var(--u) * 16); image-rendering: pixelated; }
+  #dex-name { margin: 0; font-weight: 700; font-size: calc(var(--u) * 6); min-height: 1.2em; }
+  #dex-rule { margin: 0; text-align: center; min-height: 2.6em; max-width: calc(var(--u) * 190); line-height: 1.4; }
+
+  #rotate { display: none; position: fixed; inset: 0; background: #1b1b1f; z-index: 50; place-items: center; }
+  #rotate svg { width: 120px; height: 120px; animation: tilt 1.6s ease-in-out infinite; }
+  @keyframes tilt { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+  @media (orientation: portrait) and (max-width: 900px) { #rotate { display: grid; } }
+</style>
+</head>
+<body data-screen="s-start">
+<div id="stage">
+  <canvas id="cv"></canvas>
+
+  <button id="btn-sound" class="btn sub" type="button" aria-label="소리" aria-pressed="false">
+    <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+      <path fill="#1b1b1f" d="M2 6h3l4-3v10l-4-3H2z"/>
+      <path class="wave" fill="#1b1b1f" d="M11 5h1v1h1v4h-1v1h-1v-1h1V6h-1zM13 3h1v1h1v8h-1v1h-1v-1h1V4h-1z"/>
+      <path class="mute" fill="#d8343a" d="M10 5h1v1h1v1h1V6h1V5h1v1h-1v1h-1v1h1v1h1v1h-1V9h-1V8h-1v1h-1v1h-1V9h1V8h1V7h-1V6h-1z"/>
+    </svg>
+  </button>
+
+  <section id="s-start" class="screen active">
+    <h1 class="title"><span>등굣길</span><span>복장 점검</span></h1>
+    <div class="menu">
+      <button id="btn-start" class="btn" type="button">시작</button>
+      <button id="btn-settings" class="btn sub" type="button">설정</button>
+      <button id="btn-exit" class="btn sub" type="button">나가기</button>
+    </div>
+  </section>
+
+  <section id="s-name" class="screen">
+    <form id="name-form" class="panel">
+      <h2>닉네임</h2>
+      <input id="nick" maxlength="8" autocomplete="off" placeholder="닉네임">
+      <button id="btn-go" class="btn" type="submit" disabled>시작 ▶</button>
+    </form>
+  </section>
+
+  <section id="s-play" class="screen">
+    <div class="hud">
+      <span id="hud-level" class="outlined"></span>
+      <span id="hud-score" class="outlined"></span>
+    </div>
+    <div id="countdown" class="outlined"></div>
+    <div id="banner" class="outlined"></div>
+    <div id="stamp" class="outlined"></div>
+    <div id="bubble"></div>
+  </section>
+
+  <section id="s-result" class="screen">
+    <div class="panel">
+      <div class="result">
+        <div class="r-left">
+          <h2 id="r-title"></h2>
+          <div class="mascot-wrap">
+            <div id="r-bubble"></div>
+            <canvas id="r-mascot" width="40" height="70"></canvas>
+          </div>
+          <p id="r-reason"></p>
+        </div>
+        <div class="r-mid">
+          <p id="r-name"></p>
+          <p id="r-score"></p>
+          <p id="r-time"></p>
+          <p id="r-rank"></p>
+          <ul id="r-viol"></ul>
+          <div class="row">
+            <button id="btn-save" class="btn" type="button">이미지 저장</button>
+            <button id="btn-retry" class="btn sub" type="button">다시 도전</button>
+            <button id="btn-dex" class="btn sub" type="button">도감</button>
+            <button id="btn-home" class="btn sub" type="button">처음으로</button>
+          </div>
+        </div>
+        <ol id="rank-list"></ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-cine" class="screen">
+    <canvas id="cine"></canvas>
+    <button id="btn-skip" class="btn sub" type="button">건너뛰기 ▶▶</button>
+  </section>
+
+  <section id="s-settings" class="screen">
+    <div class="panel">
+      <h2>설정</h2>
+      <div class="set-row">
+        <span>소리</span>
+        <button id="btn-sound-set" class="btn sub" type="button" aria-pressed="false">꺼짐</button>
+      </div>
+      <button id="btn-settings-close" class="btn sub" type="button">닫기</button>
+    </div>
+  </section>
+
+  <section id="s-dex" class="screen">
+    <div class="panel">
+      <h2>규정 아이템 도감</h2>
+      <div id="dex-grid"></div>
+      <p id="dex-name"></p>
+      <p id="dex-rule"></p>
+      <button id="btn-dex-close" class="btn sub" type="button">닫기</button>
+    </div>
+  </section>
+</div>
+
+<div id="rotate">
+  <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+    <path fill="#f6efdc" d="M5 1h6v1h1v12h-1v1H5v-1H4V2h1zM5 3v9h6V3z"/>
+    <path fill="#f4c64e" d="M7 13h2v1H7z"/>
+  </svg>
+</div>
+
+<script src="art.js"></script>
+<script src="scene.js"></script>
+<script src="data.js"></script>
+<script src="character.js"></script>
+<script src="cine.js"></script>
+<script src="audio.js"></script>
+<script src="rank.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
