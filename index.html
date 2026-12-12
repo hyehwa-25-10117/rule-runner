@@ -251,6 +251,8 @@
   #r-name { font-weight: 700; font-size: calc(var(--u) * 6); }
   #r-score { font-weight: 700; font-size: calc(var(--u) * 12); }
   #r-time, #r-rank { color: #555a63; }
+  #r-rank.err { color: #d8343a; }
+  #nick-note { margin: 0; font-size: calc(var(--u) * 4); color: #555a63; }
   #r-viol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 1.5); font-size: calc(var(--u) * 4); max-width: calc(var(--u) * 100); }
   #r-viol b { color: #d8343a; margin-right: 0.4em; }
   .row { display: flex; gap: calc(var(--u) * 4); flex-wrap: wrap; margin-top: calc(var(--u) * 3); }
@@ -309,6 +311,7 @@
     <form id="name-form" class="panel">
       <h2>닉네임</h2>
       <input id="nick" maxlength="8" autocomplete="off" placeholder="닉네임">
+      <p id="nick-note" hidden>닉네임과 점수는 모든 사람에게 보여요</p>
       <button id="btn-go" class="btn" type="submit" disabled>시작 ▶</button>
     </form>
   </section>

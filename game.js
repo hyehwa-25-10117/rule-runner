@@ -516,7 +516,7 @@ function frame(now) {
 
 const FAIL_TEXT = { hearts: "하트 소진", time: "시간 초과", dress: "복장 위반" };
 
-async function finish(reason) {
+function finish(reason) {
   mode = "end";
   stageEl.style.transform = "";
   $("bubble").classList.remove("show");
@@ -525,8 +525,8 @@ async function finish(reason) {
   ctx.fillRect(0, 0, LW, LH);
   const pass = !reason;
   const timeMs = g.timeMs || Math.round(g.t * 1000);
-  const r = await Ranking.add(nickname, g.score, timeMs);
-  lastResult = { pass, reason, score: g.score, timeMs, rank: r.rank, total: r.total, outfit: g.phase === "gate" ? g.outfit.outfit : null, violations: g.phase === "gate" ? g.outfit.violations : [] };
+  const result = { pass, reason, score: g.score, timeMs, rank: null, total: null, outfit: g.phase === "gate" ? g.outfit.outfit : null, violations: g.phase === "gate" ? g.outfit.violations : [] };
+  lastResult = result;
 
   $("r-title").textContent = pass ? "통과" : "실패";
   $("r-title").className = pass ? "" : "fail";
@@ -534,7 +534,8 @@ async function finish(reason) {
   setText("r-name", nickname);
   setText("r-score", `${g.score.toLocaleString()}점`);
   setText("r-time", `${(timeMs / 1000).toFixed(1)}초`);
-  setText("r-rank", `전체 ${r.total.toLocaleString()}명 중 ${r.rank.toLocaleString()}위`);
+  setText("r-rank", "순위 불러오는 중...");
+  $("r-rank").classList.remove("err");
 
   const vl = $("r-viol");
   vl.innerHTML = "";
@@ -559,11 +560,30 @@ async function finish(reason) {
   mx.restore();
   $("r-bubble").classList.remove("show");
 
+  $("rank-list").innerHTML = "";
+  $("stamp").className = "";
+  show("s-result");
+
+  Ranking.add(nickname, result.score, timeMs).then((r) => {
+    if (lastResult !== result) return;
+    if (!r.ok) {
+      setText("r-rank", r.message);
+      $("r-rank").classList.add("err");
+      return;
+    }
+    result.rank = r.rank;
+    result.total = r.total;
+    setText("r-rank", `전체 ${r.total.toLocaleString()}명 중 ${r.rank.toLocaleString()}위`);
+    renderRanking(r.top);
+  });
+}
+
+function renderRanking(top) {
   const ol = $("rank-list");
   ol.innerHTML = "";
-  r.top.forEach((e, i) => {
+  top.forEach((e, i) => {
     const li = document.createElement("li");
-    if (e === r.entry) li.classList.add("me");
+    if (e.me) li.classList.add("me");
     const n = document.createElement("span");
     n.textContent = `${i + 1}. ${e.name}`;
     const s = document.createElement("span");
@@ -571,8 +591,6 @@ async function finish(reason) {
     li.append(n, s);
     ol.append(li);
   });
-  $("stamp").className = "";
-  show("s-result");
 }
 
 function saveResultImage() {
@@ -622,7 +640,8 @@ function saveResultImage() {
   text(lastResult.pass ? "통과" : `실패 · ${FAIL_TEXT[lastResult.reason]}`, panelY + 70, 60, lastResult.pass ? "#2f7a33" : "#d8343a");
   text(nickname, panelY + 155, 46, "#1b1b1f");
   text(`${lastResult.score.toLocaleString()}점`, panelY + 245, 80, "#1b1b1f");
-  text(`${(lastResult.timeMs / 1000).toFixed(1)}초 · 전체 ${lastResult.total.toLocaleString()}명 중 ${lastResult.rank.toLocaleString()}위`, panelY + 340, 34, "#555a63");
+  const rankText = lastResult.rank ? ` · 전체 ${lastResult.total.toLocaleString()}명 중 ${lastResult.rank.toLocaleString()}위` : "";
+  text(`${(lastResult.timeMs / 1000).toFixed(1)}초${rankText}`, panelY + 340, 34, "#555a63");
 
   out.toBlob(
     (blob) => {
@@ -672,6 +691,7 @@ function validNickname(v) {
   return v.length >= 2 && v.length <= 8 && v.trim().length > 0 && /^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9 ]+$/.test(v);
 }
 
+$("nick-note").hidden = !Ranking.shared;
 $("btn-start").addEventListener("click", () => {
   $("nick").value = "";
   $("btn-go").disabled = true;
@@ -833,6 +853,11 @@ function cursorUrl(rows, hx, hy) {
 }
 document.documentElement.style.setProperty("--cur-arrow", `${cursorUrl(CURSOR_ARROW, 0, 0)}, default`);
 document.documentElement.style.setProperty("--cur-hand", `${cursorUrl(CURSOR_HAND, 6, 0)}, pointer`);
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) Sound.suspend();
+  else Sound.resume();
+});
 
 loadSprites();
 document.fonts.load("12px Galmuri11").finally(() => requestAnimationFrame(frame));

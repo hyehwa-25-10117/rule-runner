@@ -290,6 +290,12 @@ const Sound = (() => {
       if (!on || !ac || !SFX[name]) return;
       SFX[name](ac.currentTime + 0.01);
     },
+    suspend() {
+      if (ac && ac.state === "running") ac.suspend();
+    },
+    resume() {
+      if (ac && on && ac.state === "suspended") ac.resume();
+    },
     say(text, pitch) {
       if (!on || !ac) return;
       voice(text, pitch);
